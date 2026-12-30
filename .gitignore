@@ -1,0 +1,6 @@
+# Ne jamais versionner les exports de budget : GitHub Pages les servirait
+# publiquement à une URL devinable.
+budget-*.json
+
+.DS_Store
+Thumbs.db

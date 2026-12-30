@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadra — gestion de budget</title>
+<meta name="claude:search" content="Cadra, application mobile de gestion de budget personnel en euros, utilisable hors ligne. On y saisit ses dépenses et revenus par catégorie, on fixe une enveloppe mensuelle par poste et on voit ce qu'il reste, on liste ses abonnements récurrents et on suit des objectifs d'épargne. Les données restent dans le navigateur, avec export et import d'une sauvegarde. Interface de type application iOS : fond lavande, cartes blanches arrondies, anneaux de progression violets, barre d'onglets avec bouton d'ajout flottant.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3fb">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1120">
+
+<!-- Installation sur l'écran d'accueil. Sur iOS, c'est elle qui met les
+     données à l'abri de l'effacement au bout de sept jours. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cadra">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235a5bf0'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23fff' stroke-opacity='0.3' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-dasharray='42 57' transform='rotate(-90 16 16)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ====================== Accueil ====================== -->
+  <section class="vue" id="vue-accueil">
+    <header class="entete">
+      <div class="salut">
+        <span id="salutation">Bonjour</span>
+        <b id="titre-accueil">Mon budget</b>
+      </div>
+      <button class="rond" id="aller-profil" aria-label="Profil et réglages">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+      </button>
+    </header>
+
+    <div class="mois-pilule">
+      <button id="mois-avant" aria-label="Mois précédent">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <span class="valeur chiffre" id="mois-courant">—</span>
+      <button id="mois-apres" aria-label="Mois suivant">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+
+    <div id="accueil-vide"></div>
+    <div id="a-pointer"></div>
+
+    <div class="carte" id="carte-anneau"></div>
+
+    <div class="tuiles" id="tuiles"></div>
+
+    <div class="carte">
+      <div class="carte-titre"><h2>Actions rapides</h2></div>
+      <div class="raccourcis">
+        <button class="raccourci" data-raccourci="depense">
+          <span class="jeton j-rouge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+          </span>
+          <span>Dépense</span>
+        </button>
+        <button class="raccourci" data-raccourci="revenu">
+          <span class="jeton j-vert">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </span>
+          <span>Revenu</span>
+        </button>
+        <button class="raccourci" data-raccourci="enveloppes">
+          <span class="jeton j-violet">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          </span>
+          <span>Enveloppes</span>
+        </button>
+        <button class="raccourci" data-raccourci="epargne">
+          <span class="jeton j-ambre">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.4.8-4.7 4.3 1.2 6.3-5.5-3-5.5 3 1.2-6.3L3 9.4l6.4-.8z"/></svg>
+          </span>
+          <span>Épargne</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="carte">
+      <div class="carte-titre">
+        <h2>Où part l'argent</h2>
+        <span class="appoint" id="total-mois"></span>
+      </div>
+      <div id="beignet"></div>
+    </div>
+
+    <div class="carte">
+      <div class="carte-titre">
+        <h2>Rythme du mois</h2>
+        <span class="appoint">cumul des dépenses</span>
+      </div>
+      <div id="courbe"></div>
+    </div>
+
+    <div class="carte">
+      <div class="carte-titre">
+        <h2>Enveloppes</h2>
+        <button class="lien" data-aller="enveloppes">Tout voir</button>
+      </div>
+      <div id="apercu-enveloppes"></div>
+    </div>
+
+    <div class="carte">
+      <div class="carte-titre">
+        <h2>Dernières opérations</h2>
+        <button class="lien" data-aller="operations">Tout voir</button>
+      </div>
+      <div id="apercu-operations"></div>
+    </div>
+  </section>
+
+  <!-- ====================== Opérations ====================== -->
+  <section class="vue" id="vue-operations" hidden>
+    <header class="entete">
+      <div class="salut">
+        <span id="mois-operations">—</span>
+        <b>Opérations</b>
+      </div>
+    </header>
+
+    <div class="filtres" id="filtres-operations">
+      <button class="filtre" data-filtre="tout" aria-pressed="true">Tout</button>
+      <button class="filtre" data-filtre="depense" aria-pressed="false">Dépenses</button>
+      <button class="filtre" data-filtre="revenu" aria-pressed="false">Revenus</button>
+    </div>
+
+    <div class="carte" id="liste-operations"></div>
+  </section>
+
+  <!-- ====================== Enveloppes ====================== -->
+  <section class="vue" id="vue-enveloppes" hidden>
+    <header class="entete">
+      <div class="salut">
+        <span id="mois-enveloppes">—</span>
+        <b>Enveloppes</b>
+      </div>
+      <button class="rond primaire" id="ouvrir-allocation" aria-label="Allouer les montants">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
+    </header>
+
+    <div class="carte" id="carte-anneau-env"></div>
+    <div class="carte" id="detail-enveloppes"></div>
+  </section>
+
+  <!-- ====================== Profil ====================== -->
+  <section class="vue" id="vue-profil" hidden>
+    <header class="entete">
+      <div class="salut">
+        <span>Réglages</span>
+        <b>Profil</b>
+      </div>
+    </header>
+
+    <div class="carte-profil">
+      <div class="titre">
+        <svg class="sceau" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity="0.3" stroke-width="3.6"/>
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3.6"
+                  stroke-linecap="round" stroke-dasharray="40 57" transform="rotate(-90 12 12)"/>
+        </svg>
+        Cadra
+      </div>
+      <p>Tes données restent sur cet appareil.</p>
+      <div class="stats" id="stats-profil"></div>
+    </div>
+
+    <div class="carte">
+      <button class="menu-item" id="ouvrir-prenom">
+        <span class="jeton j-violet">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c0-4 3.4-6 7.5-6s7.5 2 7.5 6"/></svg>
+        </span>
+        <b>Mon prénom</b>
+        <span class="fleche" id="valeur-prenom" style="font-size:14px;font-weight:600"></span>
+        <span class="fleche">›</span>
+      </button>
+
+      <button class="menu-item" data-aller="recurrents">
+        <span class="jeton j-mauve">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+        </span>
+        <b>Prélèvements récurrents</b>
+        <span class="fleche">›</span>
+      </button>
+
+      <button class="menu-item" data-aller="epargne">
+        <span class="jeton j-ambre">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.4.8-4.7 4.3 1.2 6.3-5.5-3-5.5 3 1.2-6.3L3 9.4l6.4-.8z"/></svg>
+        </span>
+        <b>Objectifs d'épargne</b>
+        <span class="fleche">›</span>
+      </button>
+
+      <button class="menu-item" data-aller="categories">
+        <span class="jeton j-bleu">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+        </span>
+        <b>Catégories</b>
+        <span class="fleche">›</span>
+      </button>
+
+      <button class="menu-item" data-aller="donnees">
+        <span class="jeton j-vert">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+        </span>
+        <b>Sauvegarde</b>
+        <span class="fleche">›</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ====================== Récurrents ====================== -->
+  <section class="vue" id="vue-recurrents" hidden>
+    <header class="retour">
+      <button class="rond" data-retour="profil" aria-label="Retour">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h1>Récurrents</h1>
+      <button class="rond primaire" id="ouvrir-recurrent" aria-label="Ajouter" style="margin-left:auto">+</button>
+    </header>
+
+    <div class="carte" id="resume-recurrents"></div>
+    <div class="carte" id="liste-recurrents"></div>
+  </section>
+
+  <!-- ====================== Épargne ====================== -->
+  <section class="vue" id="vue-epargne" hidden>
+    <header class="retour">
+      <button class="rond" data-retour="profil" aria-label="Retour">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h1>Épargne</h1>
+      <button class="rond primaire" id="ouvrir-objectif" aria-label="Ajouter" style="margin-left:auto">+</button>
+    </header>
+
+    <div class="carte" id="liste-objectifs"></div>
+  </section>
+
+  <!-- ====================== Catégories ====================== -->
+  <section class="vue" id="vue-categories" hidden>
+    <header class="retour">
+      <button class="rond" data-retour="profil" aria-label="Retour">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h1>Catégories</h1>
+      <button class="rond primaire" id="ouvrir-categorie" aria-label="Ajouter" style="margin-left:auto">+</button>
+    </header>
+
+    <div class="carte" id="liste-categories"></div>
+  </section>
+
+  <!-- ====================== Sauvegarde ====================== -->
+  <section class="vue" id="vue-donnees" hidden>
+    <header class="retour">
+      <button class="rond" data-retour="profil" aria-label="Retour">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h1>Sauvegarde</h1>
+    </header>
+
+    <div class="carte">
+      <div class="carte-titre"><h2>Exporter</h2></div>
+      <p class="note">
+        Tes données vivent dans ce navigateur, sur cet appareil. Elles ne sont
+        envoyées nulle part — et elles disparaissent si tu effaces les données
+        du site. L'export est ta seule sauvegarde.
+      </p>
+      <div style="margin-top:14px;display:grid;gap:10px">
+        <button class="bouton" id="exporter">Télécharger la sauvegarde</button>
+        <button class="bouton doux" id="choisir-fichier">Importer un fichier</button>
+        <input type="file" id="fichier-import" accept="application/json,.json" hidden>
+      </div>
+      <div id="retour-import"></div>
+      <p class="note" id="etat-stockage" style="margin-top:14px"></p>
+    </div>
+
+    <div class="carte">
+      <div class="carte-titre"><h2>Tout effacer</h2></div>
+      <p class="note">
+        Supprime définitivement les opérations, enveloppes, récurrents et
+        objectifs de ce navigateur. Exporte d'abord si tu veux pouvoir revenir.
+      </p>
+      <button class="bouton doux" id="tout-effacer" style="margin-top:14px;color:var(--rouge);background:var(--rouge-pale)">
+        Effacer mes données
+      </button>
+    </div>
+  </section>
+
+</div>
+
+<!-- ====================== Barre d'onglets ====================== -->
+<nav class="onglets" role="tablist">
+  <button class="onglet" role="tab" data-onglet="accueil" aria-selected="true">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10l9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    <span>Accueil</span>
+  </button>
+
+  <button class="onglet" role="tab" data-onglet="operations" aria-selected="false">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+    <span>Opérations</span>
+  </button>
+
+  <button class="flottant" id="bouton-ajout" aria-label="Ajouter une opération">+</button>
+
+  <button class="onglet" role="tab" data-onglet="enveloppes" aria-selected="false">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+    <span>Enveloppes</span>
+  </button>
+
+  <button class="onglet" role="tab" data-onglet="profil" aria-selected="false">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21c0-4 3.4-6 7.5-6s7.5 2 7.5 6"/></svg>
+    <span>Profil</span>
+  </button>
+</nav>
+
+<!-- ====================== Feuille modale ====================== -->
+<div class="voile" id="voile" hidden>
+  <div class="feuille" id="feuille" role="dialog" aria-modal="true">
+    <div class="poignee"></div>
+    <div id="contenu-feuille"></div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
