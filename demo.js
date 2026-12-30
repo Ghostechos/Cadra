@@ -45,6 +45,9 @@ export function jeuDemonstration(aujourdhui = new Date()) {
   return {
     ...donneesVides(),
     profil: { prenom: "" },
+    // Le mois précédent se termine dans le rouge : c'est ce qui rend
+    // visible le report de solde, sinon invisible sur un exemple sage.
+    soldeInitial: { montant: 0, mois: avant },
 
     operations: operations.map(([date, libelle, montant, type, categorieId]) => ({
       id: identifiant(),

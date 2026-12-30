@@ -40,7 +40,9 @@ L'application te le rappelle elle-même au premier lancement, et l'onglet Profil
 
 Pour une facture dont le montant change — électricité, gaz — décoche « Inscrire automatiquement ». Elle apparaîtra dans un encadré « À pointer » sur l'accueil et tu confirmeras le vrai montant d'un geste.
 
-**4. Saisis au fil de l'eau.** Le bouton **+** au centre de la barre du bas, trois champs, c'est réglé.
+**4. Renseigne ton solde de départ.** Profil → Solde de départ : ce qu'il y a sur ton compte aujourd'hui. C'est ce qui permet à Cadra de reporter ton solde d'un mois sur l'autre au lieu de faire semblant que tout repart de zéro le 1er. Si tu es à découvert, saisis-le avec un signe moins.
+
+**5. Saisis au fil de l'eau.** Le bouton **+** au centre de la barre du bas, trois champs, c'est réglé.
 
 ## Sauvegarde tes données
 
@@ -85,6 +87,8 @@ python3 -m http.server 8000   # puis http://localhost:8000
 ### Quelques choix qui ont leur raison d'être
 
 **Les montants sont des entiers, en centimes.** `0.1 + 0.2` ne vaut pas `0.3` en virgule flottante ; sur un budget qui additionne des centaines de lignes, l'écart finit par se voir.
+
+**Le découvert se reporte.** Un mois qui finit à −500 € n'efface pas son trou au changement de mois : la carte « Solde réel » montre le report, les mouvements du mois, et ce qu'il reste une fois la paie arrivée. Un budget qui redémarre à zéro chaque mois raconte une histoire fausse.
 
 **Les jauges ne plafonnent pas à 100 %.** La piste représente le plus grand des deux montants, alloué ou dépensé, et un trait marque l'enveloppe. Quand tu dépasses, la barre franchit le trait : le dépassement se voit, au lieu d'être masqué par une barre pleine.
 

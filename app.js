@@ -25,6 +25,24 @@ let etat = {
 /** Prélèvements automatiques inscrits au démarrage, pour en informer une fois. */
 let rattrapes = 0;
 
+/**
+ * Proposition d'installation du navigateur, mise de côté pour la déclencher
+ * depuis notre propre bouton. Chrome l'émet une seule fois, souvent avant
+ * le premier rendu : il faut la capter tout de suite.
+ */
+let invitationNative = null;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  invitationNative = e;
+  if (document.getElementById("installation")) rendre();
+});
+
+window.addEventListener("appinstalled", () => {
+  invitationNative = null;
+  rendre();
+});
+
 // --- Stockage ---------------------------------------------------------------
 
 function charger() {
@@ -252,7 +270,7 @@ function rendreAccueil() {
       <span class="jeton ${t.solde >= 0 ? "j-violet" : "j-rouge"}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h12v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M17 10h3v5h-3z"/></svg>
       </span>
-      <span>Reste</span><b style="color:${t.solde >= 0 ? "var(--vert)" : "var(--rouge)"}">${B.euros(t.solde, { signe: true, compact: true })}</b>
+      <span>Solde du mois</span><b style="color:${t.solde >= 0 ? "var(--vert)" : "var(--rouge)"}">${B.euros(t.solde, { signe: true, compact: true })}</b>
     </div>
     <div class="tuile">
       <span class="jeton ${e.nbDepassements > 0 ? "j-ambre" : "j-bleu"}">
@@ -261,8 +279,10 @@ function rendreAccueil() {
       <span>Dépassements</span><b>${e.nbDepassements}</b>
     </div>`;
 
+  rendreInstallation();
   rendreAccueilVide();
   rendreAPointer();
+  rendreSoldeReel();
   rendreBeignet();
   rendreCourbe();
 
@@ -279,6 +299,161 @@ function rendreAccueil() {
     recentes.length === 0
       ? vide("Aucune opération ce mois-ci.")
       : recentes.map((o) => rangeeOperation(o, false)).join("");
+}
+
+/**
+ * Invitation à installer l'application sur l'écran d'accueil.
+ *
+ * Ce n'est pas du confort : tant que Cadra est ouverte comme un simple site,
+ * le navigateur peut effacer les données au bout de quelques jours sans
+ * visite. Quelqu'un qui reçoit le lien n'a aucun moyen de le deviner, d'où
+ * ce rappel dans l'application plutôt que dans une documentation.
+ */
+function rendreInstallation() {
+  const zone = $("installation");
+  if (!zone) return;
+
+  const installee =
+    window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  let ecartee = false;
+  try {
+    ecartee = localStorage.getItem("cadra:installation-ecartee") === "1";
+  } catch {
+    /* stockage indisponible : on montre l'invitation */
+  }
+
+  if (installee || ecartee) {
+    zone.innerHTML = "";
+    return;
+  }
+
+  const pomme = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+  const marche = pomme
+    ? `Touche <b>Partager</b> en bas de Safari, puis <b>Sur l'écran d'accueil</b>.`
+    : invitationNative
+      ? `Touche le bouton ci-dessous.`
+      : `Ouvre le menu de ton navigateur, puis <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b>.`;
+
+  zone.innerHTML = `
+    <div class="carte" style="border:1.5px solid var(--violet);box-shadow:none">
+      <div class="carte-titre">
+        <span class="jeton j-violet" style="margin:0">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </span>
+        <h2>Installe Cadra</h2>
+      </div>
+
+      <p class="note">
+        ${marche} L'application s'ouvrira en plein écran et fonctionnera sans réseau.
+      </p>
+      <p class="note" style="margin-top:8px">
+        <b style="color:var(--encre)">Ce n'est pas qu'un raccourci :</b> tant que Cadra reste
+        un simple onglet, ton navigateur peut effacer tes opérations après
+        quelques jours sans visite. Installée, elle les conserve.
+      </p>
+
+      <div style="display:flex;gap:10px;margin-top:14px">
+        ${invitationNative ? `<button class="bouton" id="installer" style="flex:1">Installer</button>` : ""}
+        <button class="bouton doux" id="ecarter-installation" style="flex:${invitationNative ? "0 0 auto" : "1"}">
+          Plus tard
+        </button>
+      </div>
+    </div>`;
+
+  if (invitationNative) {
+    $("installer").addEventListener("click", async () => {
+      invitationNative.prompt();
+      await invitationNative.userChoice;
+      invitationNative = null;
+      rendre();
+    });
+  }
+
+  $("ecarter-installation").addEventListener("click", () => {
+    try {
+      localStorage.setItem("cadra:installation-ecartee", "1");
+    } catch {
+      /* sans stockage, l'invitation reviendra : acceptable */
+    }
+    rendre();
+  });
+}
+
+/**
+ * Le solde réel, reporté d'un mois sur l'autre.
+ *
+ * Un découvert ne s'efface pas au changement de mois : il entame ce que la
+ * paie suivante laisse disponible. C'est le chiffre qui dit vraiment ce
+ * qu'on a, par opposition au solde du mois pris isolément.
+ */
+function rendreSoldeReel() {
+  const zone = $("solde-reel");
+  if (!zone) return;
+
+  if (donnees.operations.length === 0) {
+    zone.innerHTML = "";
+    return;
+  }
+
+  const r = B.reportDuMois(donnees, etat.mois);
+  const absorption = B.absorptionDecouvert(r);
+  const moisPrec = B.nomMois(B.moisPrecedent(etat.mois)).split(" ")[0];
+  const moisCourt = B.nomMois(etat.mois).split(" ")[0];
+
+  let verdict = "";
+
+  if (absorption && absorption.restant === 0) {
+    verdict = `
+      <div class="verdict bon">
+        Tes revenus comblent les ${B.euros(absorption.trou)} de découvert.
+        Tu repasses dans le vert ce mois-ci.
+      </div>`;
+  } else if (absorption) {
+    verdict = `
+      <div class="verdict mauvais">
+        Tes revenus couvrent ${B.euros(absorption.absorbe)} du découvert.
+        Il manque encore ${B.euros(absorption.restant)}.
+      </div>
+      <div class="piste" style="margin-top:9px">
+        <span class="remplissage" style="width:${absorption.part.toFixed(1)}%;background:var(--ambre)"></span>
+      </div>`;
+  } else if (r.clotureDecouverte) {
+    verdict = `
+      <div class="verdict mauvais">
+        Ce mois-ci te fait passer à découvert de ${B.euros(-r.sortant)}.
+      </div>`;
+  }
+
+  zone.innerHTML = `
+    <div class="carte${r.clotureDecouverte ? " en-rouge" : ""}">
+      <div class="carte-titre">
+        <h2>Solde réel</h2>
+        <span class="appoint">report d'un mois sur l'autre</span>
+      </div>
+
+      <div class="compte">
+        <div class="ligne-compte">
+          <span>Report de ${txt(moisPrec)}</span>
+          <b class="${r.entrant < 0 ? "rouge" : ""}">${B.euros(r.entrant, { signe: true })}</b>
+        </div>
+        <div class="ligne-compte">
+          <span>Revenus de ${txt(moisCourt)}</span>
+          <b class="vert">${B.euros(r.revenus, { signe: true })}</b>
+        </div>
+        <div class="ligne-compte">
+          <span>Dépenses de ${txt(moisCourt)}</span>
+          <b>${B.euros(-r.depenses, { signe: true })}</b>
+        </div>
+        <div class="ligne-compte total">
+          <span>Fin ${txt(moisCourt)}</span>
+          <b class="${r.sortant < 0 ? "rouge" : "vert"}">${B.euros(r.sortant, { signe: true })}</b>
+        </div>
+      </div>
+
+      ${verdict}
+    </div>`;
 }
 
 /** Rien n'a encore été saisi : on propose de voir l'application remplie. */
@@ -645,6 +820,11 @@ function rendreProfil() {
 
   $("valeur-prenom").textContent = donnees.profil?.prenom?.trim() || "non renseigné";
 
+  const depart = donnees.soldeInitial ?? { montant: 0, mois: null };
+  $("valeur-solde").textContent = depart.mois
+    ? `${B.euros(depart.montant, { signe: true, compact: true })}`
+    : "non défini";
+
   $("stats-profil").innerHTML = `
     <div><b>${t.nombre}</b><span>OPÉRATIONS</span></div>
     <div><b>${donnees.recurrents.filter((r) => r.actif).length}</b><span>RÉCURRENTS</span></div>
@@ -1000,6 +1180,55 @@ function feuilleRecurrent() {
   );
 }
 
+function feuilleSoldeDepart() {
+  const actuel = donnees.soldeInitial ?? { montant: 0, mois: null };
+
+  ouvrirFeuille(
+    "Solde de départ",
+    `
+    <p class="note" style="margin-bottom:14px">
+      Ce qu'il y avait sur ton compte quand tu as commencé à utiliser Cadra.
+      Sans ce point de départ, le solde reporté partirait de zéro et n'aurait
+      aucun rapport avec ton vrai compte. Un découvert se saisit avec un
+      signe moins.
+    </p>
+
+    <div class="duo">
+      <label class="champ">
+        <span>Montant</span>
+        <input type="text" inputmode="decimal" id="f-solde-montant" placeholder="1250,00"
+               value="${actuel.montant ? (actuel.montant / B.CENTIMES).toFixed(2).replace(".", ",") : ""}">
+      </label>
+      <label class="champ">
+        <span>À partir de</span>
+        <input type="month" id="f-solde-mois" value="${txt(actuel.mois ?? B.cleMois())}">
+      </label>
+    </div>
+
+    <button class="bouton" id="f-solde-valider">Enregistrer</button>`,
+    () => {
+      $("f-solde-valider").addEventListener("click", () => {
+        const saisie = $("f-solde-montant").value.trim();
+        const montant = saisie === "" ? 0 : B.enCentimes(saisie);
+
+        if (montant === null) {
+          $("f-solde-montant").focus();
+          return;
+        }
+
+        changer(() => {
+          donnees.soldeInitial = {
+            montant,
+            mois: /^\d{4}-\d{2}$/.test($("f-solde-mois").value) ? $("f-solde-mois").value : null,
+          };
+        });
+
+        fermerFeuille();
+      });
+    }
+  );
+}
+
 function feuillePrenom() {
   ouvrirFeuille(
     "Mon prénom",
@@ -1194,6 +1423,7 @@ function brancher() {
 
   $("bouton-ajout").addEventListener("click", () => feuilleOperation(etat.typeOperation));
   $("ouvrir-prenom").addEventListener("click", feuillePrenom);
+  $("ouvrir-solde").addEventListener("click", feuilleSoldeDepart);
   $("ouvrir-allocation").addEventListener("click", feuilleAllocation);
   $("ouvrir-recurrent").addEventListener("click", feuilleRecurrent);
   $("ouvrir-objectif").addEventListener("click", feuilleObjectif);

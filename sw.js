@@ -8,7 +8,7 @@
  * déclenche le remplacement de l'ancien cache.
  */
 
-const VERSION = "cadra-v3";
+const VERSION = "cadra-v5";
 
 const COQUILLE = [
   "./",

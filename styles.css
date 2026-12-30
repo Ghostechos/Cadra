@@ -602,6 +602,68 @@ textarea {
 .env-pied .depassement { color: var(--rouge); }
 .env-pied .restant { color: var(--vert); }
 
+/* --- Compte de report ------------------------------------------------------ */
+
+.compte {
+  display: grid;
+  gap: 2px;
+}
+
+.ligne-compte {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+
+.ligne-compte span {
+  color: var(--encre-douce);
+}
+
+.ligne-compte b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ligne-compte b.vert { color: var(--vert); }
+.ligne-compte b.rouge { color: var(--rouge); }
+
+.ligne-compte.total {
+  border-top: 1.5px solid var(--trait);
+  margin-top: 5px;
+  padding-top: 11px;
+  font-size: 15px;
+}
+
+.ligne-compte.total span {
+  font-weight: 700;
+  color: var(--encre);
+}
+
+.ligne-compte.total b {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.carte.en-rouge {
+  border: 1.5px solid color-mix(in srgb, var(--rouge) 45%, transparent);
+}
+
+.verdict {
+  margin-top: 13px;
+  padding: 11px 13px;
+  border-radius: var(--r-m);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.verdict.bon { background: var(--vert-pale); color: var(--vert); }
+.verdict.mauvais { background: var(--rouge-pale); color: var(--rouge); }
+
 /* --- Graphiques ---------------------------------------------------------------- */
 
 .beignet-bloc {

@@ -109,6 +109,77 @@ export function depensesParCategorie(operations, categories, cle) {
     .sort((a, b) => b.montant - a.montant);
 }
 
+// --- Solde réel et découvert ------------------------------------------------
+
+/**
+ * Solde réel à la fin d'un mois : le point de départ, plus tous les
+ * mouvements jusqu'à ce mois inclus.
+ *
+ * C'est ce qui distingue un budget d'une simple feuille de comptes. Un mois
+ * qui repart de zéro efface le découvert du mois précédent et raconte une
+ * histoire fausse : ici, un découvert se reporte jusqu'à être comblé.
+ */
+export function soldeFinDeMois(donnees, cle) {
+  const depart = donnees.soldeInitial ?? { montant: 0, mois: null };
+  let total = depart.montant ?? 0;
+
+  for (const operation of donnees.operations) {
+    const mois = operation.date.slice(0, 7);
+    // Les comparaisons de chaînes « AAAA-MM » suivent l'ordre chronologique.
+    if (depart.mois && mois < depart.mois) continue;
+    if (mois > cle) continue;
+    total += operation.type === "revenu" ? operation.montant : -operation.montant;
+  }
+
+  return total;
+}
+
+/**
+ * Décomposition d'un mois : ce avec quoi on l'attaque, ce qui bouge, ce avec
+ * quoi on le termine.
+ */
+export function reportDuMois(donnees, cle) {
+  const entrant = soldeFinDeMois(donnees, moisPrecedent(cle));
+  const { revenus, depenses } = totauxDuMois(donnees.operations, cle);
+  const sortant = entrant + revenus - depenses;
+
+  return {
+    entrant,
+    revenus,
+    depenses,
+    sortant,
+    // Commencé dans le rouge
+    ouvertureDecouverte: entrant < 0,
+    // Terminé dans le rouge
+    clotureDecouverte: sortant < 0,
+    // Le découvert d'ouverture a été comblé dans le mois
+    redresse: entrant < 0 && sortant >= 0,
+  };
+}
+
+/** Mois de l'année qui se terminent dans le rouge. */
+export function moisEnDecouvert(donnees, annee) {
+  return moisDeLAnnee(annee)
+    .map((cle) => ({ cle, solde: soldeFinDeMois(donnees, cle) }))
+    .filter((m) => m.solde < 0);
+}
+
+/**
+ * Part du découvert d'ouverture déjà absorbée par les revenus du mois.
+ * Sert à montrer qu'une paie comble un trou, et de combien.
+ */
+export function absorptionDecouvert(report) {
+  if (!report.ouvertureDecouverte) return null;
+
+  const trou = -report.entrant;
+  return {
+    trou,
+    absorbe: Math.min(trou, report.revenus),
+    restant: Math.max(0, trou - report.revenus),
+    part: trou > 0 ? Math.min(100, (report.revenus / trou) * 100) : 100,
+  };
+}
+
 // --- Enveloppes -------------------------------------------------------------
 
 /**
@@ -384,6 +455,10 @@ export function donneesVides() {
   return {
     version: VERSION_DONNEES,
     profil: { prenom: "" },
+    // Point de départ du solde réel : ce qu'il y avait sur le compte au
+    // moment où l'on commence à utiliser l'application. Sans lui, le solde
+    // cumulé partirait de zéro et n'aurait aucun rapport avec la réalité.
+    soldeInitial: { montant: 0, mois: null },
     categories: [
       { id: "logement", nom: "Logement", couleur: "#2f7d72", type: "depense" },
       { id: "courses", nom: "Courses", couleur: "#c2873b", type: "depense" },
@@ -446,6 +521,10 @@ export function validerDonnees(brut) {
     ignores: tableau(brut.ignores).filter((x) => typeof x === "string"),
     // Conservé au rechargement : sans quoi le bandeau « démonstration »
     // disparaîtrait et on confondrait l'exemple avec ses vraies données.
+    soldeInitial: {
+      montant: Number.isFinite(brut.soldeInitial?.montant) ? Math.round(brut.soldeInitial.montant) : 0,
+      mois: /^\d{4}-\d{2}$/.test(brut.soldeInitial?.mois ?? "") ? brut.soldeInitial.mois : null,
+    },
     demonstration: brut.demonstration === true,
   };
 }

@@ -1,0 +1,49 @@
+# Déploiement de Cadra sur GitHub Pages.
+#
+# Remplace le pipeline interne « Deploy from a branch », qui reste parfois
+# bloqué après la construction. Celui-ci passe par les actions publiques
+# officielles, que l'on peut suivre et relancer.
+#
+# Après l'avoir ajouté : Settings → Pages → Source → GitHub Actions.
+
+name: Déploiement de Cadra
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # ajoute un bouton « Run workflow » dans l'onglet Actions
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# cancel-in-progress annule la tâche précédente au lieu de se mettre en file
+# derrière elle : une tâche coincée ne bloque plus jamais les suivantes.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploiement:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Préparer Pages
+        uses: actions/configure-pages@v5
+
+      - name: Empaqueter le site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'          # le site est à la racine du dépôt
+
+      - name: Mettre en ligne
+        id: pages
+        uses: actions/deploy-pages@v4
